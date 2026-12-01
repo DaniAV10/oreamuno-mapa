@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa del cantón de Oreamuno</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  html, body { height: 100%; margin: 0; font-family: system-ui, sans-serif; }
+  #map { height: 100%; background: #f5f2e9; }
+  .titulo, .leyenda { background: rgba(255,255,255,.92); padding: 8px 12px; border-radius: 6px;
+    box-shadow: 0 1px 5px rgba(0,0,0,.3); font-size: 13px; line-height: 1.5; }
+  .titulo { font-size: 16px; font-weight: 600; }
+  .leyenda { max-height: 60vh; overflow: auto; }
+  .leyenda summary { cursor: pointer; font-weight: 600; }
+  .leyenda img { width: 16px; height: 16px; vertical-align: middle; margin-right: 6px; }
+  .leyenda i { display: inline-block; width: 22px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 6px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+const BOUNDS = [[9.8448, -83.9503], [10.1499, -83.7974]];   // cantón de Oreamuno
+const ZMIN = 10, ZMAX = 17;
+
+// Los mosaicos extraídos del MBTiles pueden venir en esquema xyz o TMS: se detecta probando un mosaico central.
+async function detectarTMS() {
+  const z = 12, n = 2 ** z, lat = 10.007, lng = -83.866;
+  const x = Math.floor((lng + 180) / 360 * n);
+  const y = Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n);
+  for (const [tms, yy] of [[false, y], [true, n - 1 - y]]) {
+    try { if ((await fetch(`tiles/${z}/${x}/${yy}.png`, { method: 'HEAD' })).ok) return tms; } catch (e) {}
+  }
+  return false;
+}
+
+const map = L.map('map', { minZoom: ZMIN, maxZoom: ZMAX, maxBounds: L.latLngBounds(BOUNDS).pad(0.15) });
+map.fitBounds(BOUNDS);
+L.control.scale({ imperial: false }).addTo(map);
+
+detectarTMS().then(tms => {
+  L.tileLayer('tiles/{z}/{x}/{y}.png', {
+    minZoom: ZMIN, maxZoom: ZMAX, tms: tms, bounds: BOUNDS,
+    attribution: 'Datos © colaboradores de OpenStreetMap (ODbL) · Atlas Digital de Costa Rica 2008 · hitos del curso SIG (TEC)'
+  }).addTo(map);
+});
+
+const titulo = L.control({ position: 'topleft' });
+titulo.onAdd = () => { const d = L.DomUtil.create('div', 'titulo'); d.textContent = 'Cantón de Oreamuno, Cartago'; return d; };
+titulo.addTo(map);
+
+const items = [
+  ['escuela', 'Escuela'], ['colegio', 'Colegio'], ['hospital', 'Hospital'], ['clinica', 'Clínica'],
+  ['gasolinera', 'Gasolinera'], ['banco', 'Banco'], ['hotel', 'Hotel'], ['comida', 'Comercio: comida'],
+  ['abastos', 'Comercio: abastos'], ['ropa', 'Comercio: ropa'], ['vehiculos', 'Comercio: vehículos'],
+  ['ferreteria', 'Comercio: ferretería'], ['farmacia', 'Comercio: farmacia'], ['otros', 'Comercio: otros']
+];
+const lineas = [
+  ['#c1121f', 'Carretera primaria'], ['#f77f00', 'Carretera secundaria'], ['#e0a800', 'Carretera terciaria'],
+  ['#8a8f98', 'Calle'], ['#2a7fbf', 'Río'], ['#62a8d6', 'Quebrada'], ['#a47c48', 'Curva de nivel'],
+  ['#7b4ea3', 'Límite de distrito']
+];
+const leyenda = L.control({ position: 'bottomright' });
+leyenda.onAdd = () => {
+  const d = L.DomUtil.create('details', 'leyenda'); d.open = window.innerWidth > 700;
+  d.innerHTML = '<summary>Leyenda</summary>' +
+    lineas.map(l => `<div><i style="border-color:${l[0]}"></i>${l[1]}</div>`).join('') +
+    items.map(i => `<div><img src="icons/${i[0]}.svg" alt="">${i[1]}</div>`).join('');
+  L.DomEvent.disableClickPropagation(d);
+  return d;
+};
+leyenda.addTo(map);
+</script>
+</body>
+</html>
